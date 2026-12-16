@@ -4,7 +4,19 @@
 //   - dependencies: the range string must match the root's entry exactly
 //   - local workspace packages are compared with the library's own "version" field
 // Entries that are not in the root, or that use file: links, are skipped.
-// Usage: node scripts/check-peer-versions.js
+//
+// Usage:
+//   node lib-version-guard.js          check only (exits 1 on mismatches)
+//   node lib-version-guard.js --fix    rewrite mismatched library entries to the expected values
+//
+// Optional config file: lib-version-guard.config.json in the root directory.
+//   {
+//     "libsDir": "projects",            directory to scan for library package.json files
+//     "skipDirs": ["node_modules", "dist"],
+//     "checkPeers": true,               compare peerDependencies
+//     "checkDependencies": true,        compare dependencies
+//     "ignore": ["some-package"]        package names to skip
+//   }
 
 const fs = require('fs');
 const path = require('path');
@@ -15,14 +27,30 @@ const YELLOW = '\x1b[33m';
 const WHITE = '\x1b[97m';
 const RESET = '\x1b[0m';
 
+const FIX = process.argv.slice(2).includes('--fix');
+
 const root = path.resolve(__dirname, '..');
 const rootPkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const rootVersions = { ...rootPkg.dependencies, ...rootPkg.devDependencies };
 
-// Finds every package.json under the libraries directory that has a "name".
-// Skips node_modules and dist so built output is never treated as a source project.
-const SKIP_DIRS = new Set(['node_modules', 'dist']);
+const DEFAULT_CONFIG = {
+  libsDir: 'projects',
+  skipDirs: ['node_modules', 'dist'],
+  checkPeers: true,
+  checkDependencies: true,
+  ignore: [],
+};
 
+const configPath = path.join(root, 'lib-version-guard.config.json');
+const config = {
+  ...DEFAULT_CONFIG,
+  ...(fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : {}),
+};
+const SKIP_DIRS = new Set(config.skipDirs);
+const IGNORE = new Set(config.ignore);
+
+// Finds every package.json under the libraries directory that has a "name".
+// Skips directories listed in skipDirs so built output is never treated as a source project.
 function findPackageJsonFiles(dir) {
   const found = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -37,7 +65,7 @@ function findPackageJsonFiles(dir) {
   return found;
 }
 
-const libs = findPackageJsonFiles(path.join(root, 'projects'))
+const libs = findPackageJsonFiles(path.join(root, config.libsDir))
   .map((file) => ({ file, pkg: JSON.parse(fs.readFileSync(file, 'utf8')) }))
   .filter(({ pkg }) => typeof pkg.name === 'string');
 
@@ -51,61 +79,91 @@ const notInRoot = [];
 
 for (const { file, pkg } of libs) {
   const library = path.relative(root, file);
-  const peers = pkg.peerDependencies || {};
 
-  for (const [name, wanted] of Object.entries(peers)) {
-    if (!(name in localVersions) && rootVersions[name] === undefined) {
-      notInRoot.push({ library, type: 'peer', package: name, version: wanted });
-      continue;
-    }
-    // Local workspace packages must be exact pins; third-party ranges (e.g. "^1.1.1") are compared as strings.
-    if (!isExactVersion(wanted) && name in localVersions) continue;
+  if (config.checkPeers) {
+    const peers = pkg.peerDependencies || {};
 
-    let actual;
-    let expectedFrom;
-    if (name in localVersions) {
-      actual = localVersions[name];
-      expectedFrom = 'library version';
-    } else {
-      actual = rootVersions[name];
-      expectedFrom = 'root';
-      if (actual === undefined || actual.startsWith('file:')) continue;
-    }
+    for (const [name, wanted] of Object.entries(peers)) {
+      if (IGNORE.has(name)) continue;
+      if (!(name in localVersions) && rootVersions[name] === undefined) {
+        notInRoot.push({ library, type: 'peer', package: name, version: wanted });
+        continue;
+      }
+      // Local workspace packages must be exact pins; third-party ranges (e.g. "^1.1.1") are compared as strings.
+      if (!isExactVersion(wanted) && name in localVersions) continue;
 
-    if (actual !== wanted) {
-      problems.push({
-        library,
-        type: 'peer',
-        package: name,
-        libraryValue: wanted,
-        expectedFrom,
-        expectedValue: actual,
-      });
-    }
-  }
+      let actual;
+      let expectedFrom;
+      if (name in localVersions) {
+        actual = localVersions[name];
+        expectedFrom = 'library version';
+      } else {
+        actual = rootVersions[name];
+        expectedFrom = 'root';
+        if (actual === undefined || actual.startsWith('file:')) continue;
+      }
 
-  // dependencies: compare the exact range string with the root's entry
-  const deps = pkg.dependencies || {};
-  for (const [name, wanted] of Object.entries(deps)) {
-    if (name in localVersions) continue;
-    const actual = rootVersions[name];
-    if (actual === undefined) {
-      notInRoot.push({ library, type: 'dependency', package: name, version: wanted });
-      continue;
-    }
-    if (actual.startsWith('file:')) continue;
-
-    if (actual !== wanted) {
-      problems.push({
-        library,
-        type: 'dependency',
-        package: name,
-        libraryValue: wanted,
-        expectedFrom: 'root',
-        expectedValue: actual,
-      });
+      if (actual !== wanted) {
+        problems.push({
+          file,
+          pkg,
+          section: 'peerDependencies',
+          library,
+          type: 'peer',
+          package: name,
+          libraryValue: wanted,
+          expectedFrom,
+          expectedValue: actual,
+        });
+      }
     }
   }
+
+  if (config.checkDependencies) {
+    // dependencies: compare the exact range string with the root's entry
+    const deps = pkg.dependencies || {};
+    for (const [name, wanted] of Object.entries(deps)) {
+      if (IGNORE.has(name)) continue;
+      if (name in localVersions) continue;
+      const actual = rootVersions[name];
+      if (actual === undefined) {
+        notInRoot.push({ library, type: 'dependency', package: name, version: wanted });
+        continue;
+      }
+      if (actual.startsWith('file:')) continue;
+
+      if (actual !== wanted) {
+        problems.push({
+          file,
+          pkg,
+          section: 'dependencies',
+          library,
+          type: 'dependency',
+          package: name,
+          libraryValue: wanted,
+          expectedFrom: 'root',
+          expectedValue: actual,
+        });
+      }
+    }
+  }
+}
+
+// --fix: write the expected value into each mismatched library entry.
+if (FIX && problems.length > 0) {
+  const touched = new Set();
+  for (const p of problems) {
+    p.pkg[p.section][p.package] = p.expectedValue;
+    touched.add(p.file);
+  }
+  for (const file of touched) {
+    const pkg = libs.find((l) => l.file === file).pkg;
+    fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
+  }
+  console.log(
+    `${GREEN}Fixed ${problems.length} mismatch(es) in ${touched.size} library file(s).${RESET}`
+  );
+  problems.length = 0;
 }
 
 // Draws a bordered table. Headers are white. Each column has its own cell color.
@@ -158,7 +216,7 @@ if (problems.length > 0) {
       [YELLOW, YELLOW, YELLOW, RED, YELLOW, RED]
     )
   );
-  console.error(`${RED}Align the versions above, then run this script again.${RESET}`);
+  console.error(`${YELLOW}Align the versions above, or run with --fix to align them automatically.${RESET}`);
   process.exit(1);
 }
 

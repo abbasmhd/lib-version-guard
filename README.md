@@ -24,6 +24,36 @@ Or, after installing the package:
 npx lib-version-guard
 ```
 
+### Fixing mismatches
+
+```bash
+node lib-version-guard.js --fix
+```
+
+`--fix` rewrites each mismatched entry in the library `package.json` files to the expected value. It doesn't touch the root `package.json`, and entries missing from the root are still reported.
+
+## Configuration
+
+Optional. Create `lib-version-guard.config.json` in the root directory:
+
+```json
+{
+  "libsDir": "projects",
+  "skipDirs": ["node_modules", "dist"],
+  "checkPeers": true,
+  "checkDependencies": true,
+  "ignore": ["some-package"]
+}
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `libsDir` | `"projects"` | Directory to scan for library `package.json` files |
+| `skipDirs` | `["node_modules", "dist"]` | Directory names to skip while scanning |
+| `checkPeers` | `true` | Compare `peerDependencies` |
+| `checkDependencies` | `true` | Compare `dependencies` |
+| `ignore` | `[]` | Package names to skip |
+
 ## Expected layout
 
 The script reads the root `package.json` from the parent directory of the script and scans `projects/` in that root for library `package.json` files:
