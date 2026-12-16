@@ -6,9 +6,9 @@ A small Node.js script that checks that the versions declared in each library's 
 
 - **peerDependencies**: compared with the root's entry as an exact string (ranges such as `^1.1.1` included).
 - **dependencies**: the range string must match the root's entry exactly.
-- **Local workspace packages**: compared with the library's own `version` field.
+- **Local workspace packages** in either section: the specifier must equal that package's `version` field. A range, a `workspace:` protocol, or a `file:` link is a mismatch.
 
-Entries that are missing from the root, or that use `file:` links, are skipped or reported.
+Entries missing from the root are reported and fail the run. Third-party `file:` links are skipped.
 
 The script exits with code `1` when it finds mismatches, so it can be used in CI.
 
@@ -37,29 +37,17 @@ Align the versions above, or run with --fix to align them automatically.
 
 ## Usage
 
-```bash
-node lib-version-guard.js
-```
-
-Or, after installing the package:
+Run it from the repository root. That working directory is the root the script reads. `--root` points at a different directory.
 
 ```bash
 npx lib-version-guard
-```
-
-To fix mismatches automatically:
-
-```bash
 npx lib-version-guard --fix
+npx lib-version-guard --root path/to/repo
 ```
 
 ### Fixing mismatches
 
-```bash
-node lib-version-guard.js --fix
-```
-
-`--fix` rewrites each mismatched entry in the library `package.json` files to the expected value. It doesn't touch the root `package.json`, and entries missing from the root are still reported.
+`--fix` rewrites each mismatched entry in the library `package.json` files to the expected value. It doesn't touch the root `package.json`. Entries missing from the root are still reported. A library that has no `version` is reported and left unchanged.
 
 ## Configuration
 
@@ -68,7 +56,7 @@ Optional. Create `lib-version-guard.config.json` in the root directory:
 ```json
 {
   "libsDir": "projects",
-  "skipDirs": ["node_modules", "dist"],
+  "skipDirs": ["coverage"],
   "checkPeers": true,
   "checkDependencies": true,
   "ignore": ["some-package"]
@@ -78,24 +66,25 @@ Optional. Create `lib-version-guard.config.json` in the root directory:
 | Option | Default | Description |
 | --- | --- | --- |
 | `libsDir` | `"projects"` | Directory to scan for library `package.json` files |
-| `skipDirs` | `["node_modules", "dist"]` | Directory names to skip while scanning |
+| `skipDirs` | `node_modules`, `dist` | Extra directory names to skip. Configured names are added to those two defaults |
 | `checkPeers` | `true` | Compare `peerDependencies` |
 | `checkDependencies` | `true` | Compare `dependencies` |
 | `ignore` | `[]` | Package names to skip |
 
 ## Expected layout
 
-The script reads the root `package.json` from the parent directory of the script and scans `projects/` in that root for library `package.json` files:
+The script reads `package.json` from the working directory (or from `--root`) and scans `projects/` there:
 
 ```
 my-repo/
 ├── package.json        <- root, versions are read from here
-├── projects/
-│   ├── lib-a/package.json
-│   └── lib-b/package.json
-└── scripts/
-    └── lib-version-guard.js
+├── lib-version-guard.config.json   <- optional
+└── projects/
+    ├── lib-a/package.json
+    └── lib-b/package.json
 ```
+
+Install the package and run `lib-version-guard` from `my-repo`. The script does not need to live inside that repository.
 
 ## License
 
