@@ -20,6 +20,10 @@
   ],
   "author": "Mo",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abbasmhd/lib-version-guard.git"
+  },
   "engines": {
     "node": ">=16.7"
   },
