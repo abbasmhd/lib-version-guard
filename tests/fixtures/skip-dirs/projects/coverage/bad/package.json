@@ -1,0 +1,5 @@
+{
+  "name": "bad-coverage",
+  "version": "1.0.0",
+  "peerDependencies": { "x": "9.9.9" }
+}

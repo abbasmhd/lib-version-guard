@@ -1,0 +1,6 @@
+{
+  "name": "lib-a",
+  "version": "1.0.0",
+  "peerDependencies": { "lib-b": "^0.1.0" },
+  "dependencies": { "lib-b": "workspace:*" }
+}

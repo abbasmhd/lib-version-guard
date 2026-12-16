@@ -1,0 +1,8 @@
+{
+  "name": "lib-a",
+  "version": "1.0.0",
+  "dependencies": {
+    "x": "file:../vendor/x",
+    "y": "9.9.9"
+  }
+}
