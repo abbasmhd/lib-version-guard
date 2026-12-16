@@ -17,8 +17,14 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      # Trusted publishing needs npm 11.5.1 or newer. It signs in with GitHub's
+      # OIDC token, so this job does not use NPM_TOKEN.
+      - name: Use npm with trusted publishing support
+        run: npm install -g npm@11
 
       - name: Run tests
         run: npm test
@@ -28,5 +34,3 @@ jobs:
 
       - name: Publish
         run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
