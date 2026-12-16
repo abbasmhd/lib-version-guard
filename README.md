@@ -12,6 +12,15 @@ Entries that are missing from the root, or that use `file:` links, are skipped o
 
 The script exits with code `1` when it finds mismatches, so it can be used in CI.
 
+## Good fits
+
+- **React component libraries**: several packages that each list `react` and `react-dom` as peer dependencies.
+- **Vue, Svelte, or Ember addon sets**: packages that must all target the same framework version.
+- **Storybook addons**: addon packages that have to match the Storybook core version.
+- **Design systems**: a set of UI packages that share tokens or base components.
+- **Node.js monorepos** with shared internal packages, such as Nx, Turborepo, Lerna, or pnpm and npm workspaces.
+- **Backend services** that split code into shared internal libraries.
+
 ## Usage
 
 ```bash
@@ -22,6 +31,12 @@ Or, after installing the package:
 
 ```bash
 npx lib-version-guard
+```
+
+To fix mismatches automatically:
+
+```bash
+npx lib-version-guard --fix
 ```
 
 ### Fixing mismatches

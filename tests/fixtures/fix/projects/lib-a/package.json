@@ -1,0 +1,6 @@
+{
+  "name": "lib-a",
+  "version": "1.0.0",
+  "peerDependencies": { "x": "2.0.0" },
+  "dependencies": { "x": "^1.0.0" }
+}
