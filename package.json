@@ -1,6 +1,6 @@
 {
   "name": "lib-version-guard",
-  "version": "1.0.0",
+  "version": "0.0.1",
   "description": "Checks that library peer and dependency versions match the root package.json",
   "main": "lib-version-guard.js",
   "bin": {
