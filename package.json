@@ -1,0 +1,26 @@
+{
+  "name": "lib-version-guard",
+  "version": "1.0.0",
+  "description": "Checks that library peer and dependency versions match the root package.json",
+  "main": "lib-version-guard.js",
+  "bin": {
+    "lib-version-guard": "lib-version-guard.js"
+  },
+  "files": [
+    "lib-version-guard.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "peer-dependencies",
+    "dependencies",
+    "version",
+    "monorepo",
+    "lint"
+  ],
+  "author": "Mo",
+  "license": "MIT",
+  "engines": {
+    "node": ">=14"
+  }
+}
