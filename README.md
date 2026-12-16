@@ -12,6 +12,20 @@ Entries that are missing from the root, or that use `file:` links, are skipped o
 
 The script exits with code `1` when it finds mismatches, so it can be used in CI.
 
+## Example output
+
+Output when a library's peer dependency doesn't match the root:
+
+```
+Found 1 version mismatch(es):
+┌─────────────────────────────┬──────┬─────────┬───────────────┬───────────────┬────────────────┐
+│ Library                     │ Type │ Package │ Library value │ Expected from │ Expected value │
+├─────────────────────────────┼──────┼─────────┼───────────────┼───────────────┼────────────────┤
+│ projects\lib-a\package.json │ peer │ x       │ 2.0.0         │ root          │ 1.0.0          │
+└─────────────────────────────┴──────┴─────────┴───────────────┴───────────────┴────────────────┘
+Align the versions above, or run with --fix to align them automatically.
+```
+
 ## Good fits
 
 - **React component libraries**: several packages that each list `react` and `react-dom` as peer dependencies.
